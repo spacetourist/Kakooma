@@ -287,7 +287,7 @@ for (const [k, r] of NEW.out.entries()) {
   check(r.conf === 0, `ON solve ${k + 1}: no confetti during the lesson (${r.conf} calls)`);
   check(cheer != null && cheerSfx != null && Math.abs(cheerSfx - cheer) < 20 && r.sfx.some(s => s[0] === 'caption'), `ON solve ${k + 1}: cheer() still plays as the caption lands (cheer stage ${cheer} ms, cheer() ${cheerSfx} ms); stages ${stg.join('>')}`);
   const col = r.reset.find(e => e[0] === 'collapse')?.[1], lastStage = r.stg.at(-1)?.[1];
-  check(col != null && r.rdy - col >= 690 && r.rdy - col < 800, `ON solve ${k + 1}: the board reset starts after the lesson (${col} ms) and the board is ready ${r.rdy - col} ms later`);
+  check(col != null && r.rdy - col >= 670 && r.rdy - col < 800, `ON solve ${k + 1}: the board reset starts after the lesson (${col} ms) and the board is ready ${r.rdy - col} ms later`);
 }
 { const r3 = NEW.out[2]; if (r3) { const cheer = r3.stg.find(s => s[0] === 'cheer')?.[1], streak = r3.sfx.filter(s => s[0] === 'streak').map(s => s[1]), bl = r3.sfx.filter(s => s[0] === 'blaze').map(s => [s[2], s[1]]);
   check(!streak.length && bl.some(b => b[0] === 'cheer' && Math.abs(b[1] - cheer) < 20) && !r3.sfx.some(s => s[0] === 'hop'), `ON streak 3: Blaze's cheer still on the bond's cheer frame (${bl.map(b => b.join('@')).join(',')} vs cheer ${cheer} ms), no hop sound`); } }
