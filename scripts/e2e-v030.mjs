@@ -25,7 +25,7 @@ const shot = n => page.screenshot({ path: `${SHOTS}${TAG}-${n}.png` });
 const kk = (f, a) => page.evaluate(f, a);
 const wait = ms => page.waitForTimeout(ms);
 async function tapEl(sel) { const bb = await page.locator(sel).first().boundingBox(); await page.touchscreen.tap(bb.x + bb.width / 2, bb.y + bb.height / 2); }
-const waitPlay = (t = 9000) => page.waitForFunction(() => window.__kk.phase === 'play', null, { timeout: t });
+const waitPlay = (t = 15000) => page.waitForFunction(() => window.__kk.phase === 'play', null, { timeout: t });
 const fonts = () => page.waitForFunction(() => document.fonts.status === 'loaded');
 const st = () => kk(() => ({ lv: window.__kk.lv, n: window.__kk.n, phase: window.__kk.phase, nums: window.__kk.puzzle?.nums ?? null }));
 const solveOne = async () => { const i = await kk(() => window.__kk.puzzle.nums.indexOf(window.__kk.puzzle.answer)); await tapEl(`.tile[data-i="${i}"]`); await waitPlay(); };

@@ -27,7 +27,7 @@ export type BlazePose = kk.BlazeKind;
 export const sfx = Object.fromEntries(Object.keys(kk.sfx).map(k => [k, (...args: unknown[]) => {
   log(k, args);
   if (!muted) (kk.sfx as any)[k](...args);
-}])) as typeof kk.sfx;
+}])) as typeof kk.sfx & { collapse(o?: kk.PlayOpts): void; emerge(o?: kk.PlayOpts): void };
 /** v0.3.6: sfx.link({ delay: 0.1 }) is called by the connect beat in the tap's tick, so it sounds as the two part-colour
  *  lines start drawing into the answer (0.1 s after the tap). It is the generic wrapper above: logged, played unless muted. */
 /** v0.3.6: call on the frame the pose swaps in. The pack adds its own BLAZE_OFFSET (100 ms; think 0), so no extra delay
@@ -36,6 +36,22 @@ sfx.blaze = (pose: BlazePose, o?: kk.PlayOpts) => {
   log('blaze', o ? [o] : []); const L = (window as any).__sfxLog;
   if (L?.length) { const e = L[L.length - 1]; e.push(pose, e[2] + (kk.BLAZE_OFFSET[pose] ?? 0) * 1000); }
   if (!muted) kk.sfx.blaze(pose, o);
+};
+
+/** v0.3.8 hooks (named now, sounds later: the AE ships collapse/emerge/hop sounds in a later pack once Callum approves it;
+ *  no new audio files until then). Each is logged under its own name ([name, [], firesAtMs, detail]) and respects mute.
+ *  - collapse(): first frame of the board reset's collapse. Falls back to the pack's existing clear() sprite.
+ *  - emerge(): first frame of the emerge. Plays nothing yet (empty hook for the AE's future 'emerge' sound).
+ *  - hop(): Blaze's ordinary-solve hop. Until the pack rotates its own hop sounds through it, it alternates
+ *    blaze('thumbs') and blaze('clap') (never the same one twice in a row). Not logged as 'blaze' (no pose swaps). */
+const hookLog = (name: string, detail?: string) => { const L = (window as any).__sfxLog; if (!L) return; L.push(detail ? [name, [], performance.now(), detail] : [name, [], performance.now()]); };
+sfx.collapse = (o?: kk.PlayOpts) => { hookLog('collapse', 'clear'); if (!muted) kk.sfx.clear(o); };
+sfx.emerge = (_o?: kk.PlayOpts) => { hookLog('emerge'); /* future pack: kk.sfx.emerge(o) */ };
+const HOP_ROTATION: BlazePose[] = ['thumbs', 'clap'];
+let hopK = 0;
+sfx.hop = (o?: kk.PlayOpts) => {
+  const kind = HOP_ROTATION[hopK++ % HOP_ROTATION.length];
+  hookLog('hop', kind); if (!muted) kk.sfx.blaze(kind, o);
 };
 
 /** v0.3.3: the counter tile turns green on the final count (150 ms after partPop(1)) */
