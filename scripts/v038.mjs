@@ -1,8 +1,8 @@
 // v0.3.8 "quiet solves + board reset": node scripts/v038.mjs [baseUrl]
 // Both Show counting modes: no confetti during play (results #1 shower only), the correct-tile pop 1 -> 1.12 -> 1 in
-// 180 ms + white tick badge + green ring 1 -> 1.4x in 300 ms, Blaze's 240 ms hop on every solve (hop() alternating
-// blaze('thumbs') / blaze('clap') on ordinary solves; cheer on 3/5), the ~700 ms board reset (collapse 280 / beat 60 /
-// emerge 360, clockwise stagger, ease-out-back ~1.15, numbers at 60 %, lines draw in, collapse()/emerge() hooks), taps
+// 180 ms + white tick badge + green ring 1 -> 1.4x in 300 ms, Blaze's 240 ms hop on every solve (sound pack v04's hop()
+// on ordinary solves, the pack rotates its 3 plops; no pose sound with it; cheer on 3/5), the ~700 ms board reset (collapse 280 / beat 60 /
+// emerge 360, clockwise stagger, ease-out-back ~1.15, numbers at 60 %, lines draw in, collapse()/emerge() v04 sounds), taps
 // ignored during it, the round timer paused until the board is ready, the ON lesson unchanged vs v0.3.7 (compared
 // against /tmp/base037/dist when present), reduced motion = 200 ms crossfade, 4x CPU perf. Shots: shots/v038-*.png
 import { createServer } from 'http';
@@ -196,7 +196,7 @@ const r0 = x => Math.round(x);
   // Blaze: hop sound alternates on ordinary solves; cheer at 3 and 5 (streak at the tap, OFF)
   const ord = res.filter(r => ![3, 5].includes(r.k));
   const hops = ord.flatMap(r => r.hop);
-  check(ord.every(r => r.hop.length === 1) && hops.every((x, j) => j === 0 || x !== hops[j - 1]) && hops.every(x => ['thumbs', 'clap'].includes(x)), `OFF: ordinary solves 1/2/4 sound through hop(): ${hops.join(', ')} (alternating, never twice in a row)`);
+  check(ord.every(r => r.hop.length === 1 && r.sounds.hop.length === 1 && r.sounds.hop[0] < 60) && hops.every(x => x === undefined), `OFF: ordinary solves 1/2/4 sound through the pack's hop() once each, on the hop's first frame (${ord.map(r => r.sounds.hop[0]).join('/')} ms after the tap; no thumbs/clap stand-in)`);
   check(ord.every(r => !r.blaze.length && !r.poses.length), `OFF: no pose change on ordinary solves (blaze log ${ord.map(r => r.blaze.length).join('/')}, poses ${ord.map(r => r.poses.join('+') || '-').join('/')})`);
   for (const k of [3, 5]) { const r = res[k - 1];
     const stOk = k === 5 ? r.sounds.streak.length === 1 && r.sounds.streak[0] < 40 : !r.sounds.streak.length; // streak(n) is the x5/x10/x20 tier sound
@@ -319,6 +319,8 @@ check(!NEW.errs.length, `ON: no page errors ${NEW.errs.slice(0, 3).join(' | ')}`
   check(tot >= 195 && tot < 260 && !r.R.some(e => e[0] === 'beat') && scales.every(k => Math.abs(k - 1) < 1e-3) && ansS.every(k => k <= 1 + 1e-3) && Math.min(...op) < 0.2,
     `reduced motion: ${tot} ms crossfade (out ${g('emerge') - g('collapse')} / in ${g('ready') - g('emerge')}), opacity dips to ${Math.min(...op).toFixed(2)}, no scale animation (the answer only shows the 0.95 finger-press; slot scales ${[...new Set(scales.map(k => k.toFixed(3)))].join(',')}, answer ${[...new Set(ansS.map(k => (+k).toFixed(3)))].join(',')}, stages ${r.R.map(e => e[0]).join(',')})`);
   check(r.smp.some(s => s.tick === 1) && !r.smp.some(s => s.ring) && !r.smp.some(s => s.hop) && r.conf === 0, `reduced motion: tick badge just appears, no ring, no hop, no confetti`);
+  const snd = await h.kk(() => { const tp = window.__taps.at(-1); return window.__sfxLog.filter(e => e[2] >= tp - 5 && ['collapse', 'emerge'].includes(e[0])).map(e => [e[0], e.opts?.gainDb ?? null]); });
+  check(snd.length === 1 && snd[0][0] === 'emerge' && snd[0][1] === -3, `reduced motion: emerge({ gainDb: -3 }) only, no collapse() (${JSON.stringify(snd)})`);
   check(!errs.length, `reduced: no page errors ${errs.join(' | ')}`);
   await ctx.close();
 }
@@ -366,6 +368,21 @@ writeFileSync(`/tmp/${TAG}v038-perf.json`, JSON.stringify(perf, null, 1));
   await ctx.close();
 }
 
+// ---------- F. sound pack v04: the served files are the AE's dist files byte for byte; sprites as AUDIO.md says ----------
+{
+  const { createHash } = await import('crypto');
+  const PACK = '/workspace/kakooma-audio/v04/dist/', sums = [];
+  for (const f of ['kk_sfx.ogg', 'kk_sfx.m4a', 'kk_sfx.json']) {
+    const buf = Buffer.from(await (await fetch(BASE + 'audio/' + f, { cache: 'no-store' })).arrayBuffer());
+    const got = createHash('sha256').update(buf).digest('hex'), want = existsSync(PACK + f) ? createHash('sha256').update(readFileSync(PACK + f)).digest('hex') : null;
+    sums.push(`${f} ${buf.length} B ${got.slice(0, 12)}`);
+    check(want ? got === want : buf.length > 0, `audio v04: served ${f} (${buf.length} B, sha256 ${got}) ${want ? (got === want ? 'matches' : 'DIFFERS from') + ' the pack' : '(pack folder absent)'}`);
+    if (f === 'kk_sfx.ogg') check(buf.length < 120000, `audio v04: Opus sprite ${buf.length} B < 120 KB`);
+    if (f === 'kk_sfx.json') { const j = JSON.parse(buf.toString()), keys = Object.keys(j.sprites ?? j.sprite ?? j);
+      check(['collapse', 'emerge', 'hop_0', 'hop_1', 'hop_2'].every(k => keys.includes(k)) && !['makeTen', 'clear', 'hop'].some(k => keys.includes(k)), `audio v04: sprites collapse/emerge/hop_0-2 present, makeTen/clear/hop retired (${keys.length} sprites)`); }
+  }
+  console.log('audio files: ' + sums.join(', '));
+}
 await browser.close(); server.close(); oldServer.close();
 console.log('\n' + JSON.stringify(perf));
 console.log(fails.length ? `\n${fails.length} FAILED:\n${fails.join('\n')}` : '\nALL V038 CHECKS PASSED');

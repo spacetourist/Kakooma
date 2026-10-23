@@ -1,5 +1,5 @@
 /**
- * Sound hooks (v0.3.4): the Audio Engineer's pack (src/kkaudio.ts, sound pack v03 since v0.3.6), wired in. Every existing
+ * Sound hooks (v0.3.4): the Audio Engineer's pack (src/kkaudio.ts, sound pack v03 since v0.3.6, v04 since v0.3.8), wired in. Every existing
  * `import { sfx } from './sfx'` keeps working. This thin layer adds three things on top of the pack:
  *  - the mute setting (saved in localStorage 'kk.mute'): muting goes through the same path as stopAll() (everything
  *    playing or scheduled fades out) and every later hook is ignored while muted;
@@ -18,7 +18,9 @@ let muted = (() => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catc
 const log = (name: string, args: unknown[]) => {
   const L = (window as any).__sfxLog; if (!L) return;
   const o = args.find(a => a && typeof a === 'object') as Opts;
-  L.push([name, args.filter(a => typeof a === 'number'), performance.now() + (o?.delay ?? 0) * 1000]);
+  const e: any = [name, args.filter(a => typeof a === 'number'), performance.now() + (o?.delay ?? 0) * 1000];
+  if (o) e.opts = o; // tests read the options in-page (e.g. emerge's gainDb), the array itself stays [name, nums, firesAtMs]
+  L.push(e);
 };
 /** v0.3.6: Blaze's poses (sound pack v03). ONE hook for all of them, fired on the frame the pose swaps in. */
 export type BlazePose = kk.BlazeKind;
@@ -27,7 +29,7 @@ export type BlazePose = kk.BlazeKind;
 export const sfx = Object.fromEntries(Object.keys(kk.sfx).map(k => [k, (...args: unknown[]) => {
   log(k, args);
   if (!muted) (kk.sfx as any)[k](...args);
-}])) as typeof kk.sfx & { collapse(o?: kk.PlayOpts): void; emerge(o?: kk.PlayOpts): void };
+}])) as typeof kk.sfx;
 /** v0.3.6: sfx.link({ delay: 0.1 }) is called by the connect beat in the tap's tick, so it sounds as the two part-colour
  *  lines start drawing into the answer (0.1 s after the tap). It is the generic wrapper above: logged, played unless muted. */
 /** v0.3.6: call on the frame the pose swaps in. The pack adds its own BLAZE_OFFSET (100 ms; think 0), so no extra delay
@@ -38,21 +40,10 @@ sfx.blaze = (pose: BlazePose, o?: kk.PlayOpts) => {
   if (!muted) kk.sfx.blaze(pose, o);
 };
 
-/** v0.3.8 hooks (named now, sounds later: the AE ships collapse/emerge/hop sounds in a later pack once Callum approves it;
- *  no new audio files until then). Each is logged under its own name ([name, [], firesAtMs, detail]) and respects mute.
- *  - collapse(): first frame of the board reset's collapse. Falls back to the pack's existing clear() sprite.
- *  - emerge(): first frame of the emerge. Plays nothing yet (empty hook for the AE's future 'emerge' sound).
- *  - hop(): Blaze's ordinary-solve hop. Until the pack rotates its own hop sounds through it, it alternates
- *    blaze('thumbs') and blaze('clap') (never the same one twice in a row). Not logged as 'blaze' (no pose swaps). */
-const hookLog = (name: string, detail?: string) => { const L = (window as any).__sfxLog; if (!L) return; L.push(detail ? [name, [], performance.now(), detail] : [name, [], performance.now()]); };
-sfx.collapse = (o?: kk.PlayOpts) => { hookLog('collapse', 'clear'); if (!muted) kk.sfx.clear(o); };
-sfx.emerge = (_o?: kk.PlayOpts) => { hookLog('emerge'); /* future pack: kk.sfx.emerge(o) */ };
-const HOP_ROTATION: BlazePose[] = ['thumbs', 'clap'];
-let hopK = 0;
-sfx.hop = (o?: kk.PlayOpts) => {
-  const kind = HOP_ROTATION[hopK++ % HOP_ROTATION.length];
-  hookLog('hop', kind); if (!muted) kk.sfx.blaze(kind, o);
-};
+/** v0.3.8 (sound pack v04): collapse(), emerge() and hop() are the pack's own hooks, forwarded by the generic wrapper
+ *  above (logged, played unless muted). collapse() fires on the reset's first frame, emerge() 340 ms later on the emerge's
+ *  first frame (reduced motion: emerge({ gainDb: -3 }) only), hop() on Blaze's ordinary-solve hop (the pack rotates its 3
+ *  landing plops, never the same twice, 190 ms after the call). makeTen() and clear() are retired silent no-ops. */
 
 /** v0.3.3: the counter tile turns green on the final count (150 ms after partPop(1)) */
 export function total(o?: kk.PlayOpts): void { sfx.total(o); }

@@ -429,7 +429,7 @@ function resetToNext() {
 // ---------- board reset (v0.3.8) ----------
 /** GD's reset between boards, ~700 ms, timer paused, phase stays 'feedback' (every tap ignored, no tap-to-skip):
  *  1. collapse (RESET.collapseMs, ease-in): tiles (staggered clockwise) and the outline slide into the board centre,
- *     shrinking to 0.2x as they fade; sfx.collapse() on its first frame.
+ *     shrinking to 0.2x as they fade; sfx.collapse() on its first frame (reduced motion: no collapse(), emerge({ gainDb: -3 }) at the swap).
  *  2. beat (RESET.beatMs): the numbers swap while nothing shows; a small blue dot pulses once at the centre.
  *  3. emerge (RESET.emergeMs): the new tiles fly out from the centre to their spots, ease-out-back (scale peaks ~1.15),
  *     staggered clockwise; each number fades in once its tile is 60 % of the way out; the outline draws in behind them;
@@ -453,17 +453,18 @@ function boardReset(p: Puzzle, then: () => void) {
   // late a promise resolves or a frame lands (under 4x CPU too); a late phase just starts a few ms in
   const T0 = (document.timeline.currentTime as number | null) ?? performance.now();
   const pin = (a: Animation, at: number) => { a.startTime = T0 + at; return a; };
-  mark('collapse'); sfx.collapse();
-  if (reducedMotion()) {
+  mark('collapse');
+  if (reducedMotion()) { // the crossfade: no collapse() sound, only a softer emerge() as the new board fades in (AUDIO.md v04)
     const half = R.reducedMs / 2, els: Element[] = [...slots, outline];
     const out = els.map(e => pin(e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: half, fill: 'forwards' }), 0)); anims.push(...out);
     after(out, () => {
-      swap(); mark('emerge'); sfx.emerge();
+      swap(); mark('emerge'); sfx.emerge({ gainDb: -3 });
       const inn = els.map(e => pin(e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: half, fill: 'backwards' }), half));
       stopAll(); anims.push(...inn); after(inn, ready);
     });
     return;
   }
+  sfx.collapse(); // first frame of the collapse (sound pack v04)
   const w = board.clientWidth, h = board.clientHeight, cx = w / 2, cy = h / 2;
   const tr = (x: number, y: number, k: number) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${k.toFixed(3)})`;
   // 1. collapse: the whole phase is collapseMs including the stagger
