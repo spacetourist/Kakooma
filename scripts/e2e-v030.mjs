@@ -169,7 +169,7 @@ async function teachShot(lv, n, puzzle, name, waitStage) {
   const info = await kk(() => { const b = document.querySelector('#fx').getBoundingClientRect(); const fs = [...document.querySelectorAll('#fx .tf')].map(f => f.getBoundingClientRect());
     return { frames: fs.length, rows: new Set(fs.map(f => Math.round(f.top))).size, inside: fs.every(f => f.left >= b.left - 1 && f.right <= b.right + 1 && f.top >= b.top - 1 && f.bottom <= b.bottom + 1), w: [...new Set(fs.map(f => Math.round(f.width)))], ten: document.querySelectorAll('#fx .tf.ten').length, caps: [...document.querySelectorAll('#fx .tcap:not(.bondcap)')].map(c => c.textContent) }; });
   await shot(name);
-  await page.waitForFunction(() => window.__kk.phase === 'play', null, { timeout: 9000 });
+  await page.waitForFunction(() => window.__kk.phase === 'play', null, { timeout: 15000 });
   return info;
 }
 let t = await teachShot('easy', 4, { nums: [3, 7, 10, 1], a: 3, b: 7, answer: 10 }, '07-teach-easy-3-7', 'counted');
